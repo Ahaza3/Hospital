@@ -386,17 +386,5 @@ public class StudentController {
         return "进行中";
     }
 
-    private String toStatusTag(String status) {
-        if ("已批改".equals(status)) {
-            return "status-graded";
-        }
-        if ("已逾期".equals(status) || "已截止".equals(status)) {
-            return "status-late";
-        }
-        if ("已提交".equals(status)) {
-            return "tag-chip";
-        }
-        return "status-open";
-    }
-}
+ 
 
