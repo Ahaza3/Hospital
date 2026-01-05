@@ -15,6 +15,7 @@ import TeacherAssignList from '../views/teacher/TeacherAssignList.vue'
 import TeacherAssignCreate from '../views/teacher/TeacherAssignCreate.vue'
 import TeacherSubmissionStatus from '../views/teacher/TeacherSubmissionStatus.vue'
 import TeacherGradeOnline from '../views/teacher/TeacherGradeOnline.vue'
+import TeacherAppeal from '../views/teacher/TeacherAppeal.vue'
 import AdminDashboard from '../views/admin/AdminDashboard.vue'
 import AdminUserRole from '../views/admin/AdminUserRole.vue'
 import AdminCourseClass from '../views/admin/AdminCourseClass.vue'
@@ -43,6 +44,7 @@ const routes = [
       { path: 'teacher/create', component: TeacherAssignCreate, meta: { role: 'teacher' } },
       { path: 'teacher/submissions', component: TeacherSubmissionStatus, meta: { role: 'teacher' } },
       { path: 'teacher/grade', component: TeacherGradeOnline, meta: { role: 'teacher' } },
+      { path: 'teacher/appeals', component: TeacherAppeal, meta: { role: 'teacher' } },
       { path: 'admin/dashboard', component: AdminDashboard, meta: { role: 'admin' } },
       { path: 'admin/users', component: AdminUserRole, meta: { role: 'admin' } },
       { path: 'admin/courses', component: AdminCourseClass, meta: { role: 'admin' } },

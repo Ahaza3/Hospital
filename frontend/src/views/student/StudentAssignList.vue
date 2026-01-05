@@ -58,6 +58,16 @@
                   <div class="card-subtitle">
                     {{ item.description || '暂无说明' }}
                   </div>
+                  <div v-if="item.templateUrl" style="margin-top: 8px">
+                    <a
+                      class="btn-ghost btn-small btn"
+                      :href="resolveTemplateUrl(item.templateUrl)"
+                      target="_blank"
+                      rel="noopener"
+                    >
+                      下载模板
+                    </a>
+                  </div>
                   <div style="height: 8px"></div>
                   <button class="btn-primary btn-small btn" type="button" @click="goSubmit(item)">
                     去提交作业
@@ -75,7 +85,7 @@
 <script setup>
 import { ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { fetchStudentAssignments } from '../../mock/api'
+import { API_BASE_URL, fetchStudentAssignments } from '../../mock/api'
 
 const assignments = ref([])
 const expandedId = ref(null)
@@ -83,6 +93,11 @@ const router = useRouter()
 
 const load = async () => {
   assignments.value = await fetchStudentAssignments()
+}
+
+const resolveTemplateUrl = (url) => {
+  if (!url) return ''
+  return url.startsWith('http') ? url : `${API_BASE_URL}${url}`
 }
 
 const toggleDetail = (id) => {

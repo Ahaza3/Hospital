@@ -152,8 +152,20 @@
             text-align: center;
             background: #f9fafb;
           "
+          @dragover.prevent
+          @drop.prevent="onFileDrop"
         >
-          拖拽文件到此处或点击上传（支持 DOCX / PDF / ZIP）
+          将文件拖拽到此处，或
+          <button class="btn-small btn-primary btn" type="button" @click="triggerFile">
+            点击上传
+          </button>
+          <input ref="fileInput" type="file" style="display: none" @change="onFileChange" />
+          <div style="font-size: 11px; color: var(--text-muted); margin-top: 4px">
+            支持格式：DOCX / PDF / ZIP
+          </div>
+          <div v-if="fileName" style="margin-top: 6px; font-size: 12px">
+            已选择：{{ fileName }}
+          </div>
         </div>
       </div>
 
@@ -183,10 +195,14 @@
 
 <script setup>
 import { computed, onMounted, ref } from 'vue'
-import { createTeacherAssignment, fetchTeacherCourses, saveTeacherRubric } from '../../mock/api'
+import { createTeacherAssignment, fetchTeacherCourses, saveTeacherRubric, uploadTeacherAttachment } from '../../mock/api'
 
 const courses = ref([])
 const message = ref('')
+const fileInput = ref(null)
+const selectedFile = ref(null)
+const fileName = ref('')
+const attachmentUrl = ref('')
 const form = ref({
   courseId: '',
   title: '',
@@ -246,10 +262,19 @@ const publish = async () => {
     message.value = '请填写课程、标题和截止时间'
     return
   }
+  if (selectedFile.value && !attachmentUrl.value) {
+    const upload = await uploadTeacherAttachment(selectedFile.value)
+    if (upload?.success === false) {
+      message.value = upload.message || '附件上传失败'
+      return
+    }
+    attachmentUrl.value = upload.url || ''
+  }
   const payload = {
     courseId: Number(form.value.courseId),
     title: form.value.title,
     description: form.value.description,
+    templateUrl: attachmentUrl.value,
     deadline: toSqlDatetime(form.value.deadline)
   }
   try {
@@ -283,6 +308,24 @@ const publish = async () => {
 
 const saveDraft = () => {
   message.value = '已保存草稿（示例）'
+}
+
+const triggerFile = () => {
+  fileInput.value?.click()
+}
+
+const onFileChange = (event) => {
+  const file = event.target.files?.[0]
+  selectedFile.value = file || null
+  fileName.value = file ? file.name : ''
+  attachmentUrl.value = ''
+}
+
+const onFileDrop = (event) => {
+  const file = event.dataTransfer?.files?.[0]
+  selectedFile.value = file || null
+  fileName.value = file ? file.name : ''
+  attachmentUrl.value = ''
 }
 
 const addRubricItem = () => {

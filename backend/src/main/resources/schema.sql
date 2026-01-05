@@ -63,6 +63,7 @@ CREATE TABLE IF NOT EXISTS assignments (
   course_id BIGINT NOT NULL,
   title VARCHAR(200) NOT NULL,
   description TEXT,
+  template_url VARCHAR(255),
   deadline DATETIME NOT NULL,
   status VARCHAR(16) NOT NULL DEFAULT 'OPEN',
   created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -96,6 +97,7 @@ CREATE TABLE IF NOT EXISTS submissions (
   attachment_url VARCHAR(255),
   submitted_at DATETIME,
   status VARCHAR(16) NOT NULL DEFAULT 'DRAFT',
+  UNIQUE KEY uk_submissions_assignment_student (assignment_id, student_id),
   CONSTRAINT fk_submissions_assignment FOREIGN KEY (assignment_id) REFERENCES assignments(id),
   CONSTRAINT fk_submissions_student FOREIGN KEY (student_id) REFERENCES users(id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
@@ -136,6 +138,8 @@ CREATE TABLE IF NOT EXISTS appeals (
   submission_id BIGINT NOT NULL,
   student_id BIGINT NOT NULL,
   reason TEXT NOT NULL,
+  attachment_url VARCHAR(255),
+  response TEXT,
   status VARCHAR(16) NOT NULL DEFAULT 'PENDING',
   created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   resolved_at DATETIME,

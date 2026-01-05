@@ -26,8 +26,19 @@
       <div class="field">
         <label class="field-label">作业说明</label>
         <div class="field-textarea" style="background: #f9fafb">
-          请根据课程要求完成需求分析文档，包含用户需求、功能分解与验收标准。
+          {{ detail.description || '暂无说明' }}
         </div>
+      </div>
+      <div v-if="detail.templateUrl" class="field" style="margin-top: 10px">
+        <label class="field-label">作业模板</label>
+        <a
+          class="btn-ghost btn-small btn"
+          :href="resolveTemplateUrl(detail.templateUrl)"
+          target="_blank"
+          rel="noopener"
+        >
+          下载模板
+        </a>
       </div>
     </div>
 
@@ -41,7 +52,7 @@
 <script setup>
 import { ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { fetchStudentAssignments } from '../../mock/api'
+import { API_BASE_URL, fetchStudentAssignments } from '../../mock/api'
 
 const route = useRoute()
 const router = useRouter()
@@ -50,6 +61,11 @@ const detail = ref(null)
 const load = async () => {
   const list = await fetchStudentAssignments()
   detail.value = list.find((item) => String(item.id) === String(route.params.id)) || null
+}
+
+const resolveTemplateUrl = (url) => {
+  if (!url) return ''
+  return url.startsWith('http') ? url : `${API_BASE_URL}${url}`
 }
 
 const goBack = () => {

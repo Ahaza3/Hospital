@@ -31,6 +31,12 @@
         <div class="placeholder-chart">
           {{ detail.content || '暂无提交内容' }}
         </div>
+        <div v-if="detail.attachmentUrl" class="field" style="margin-top: 12px">
+          <div class="field-label">附件</div>
+          <a class="btn-ghost btn-small btn" :href="detail.attachmentUrl.startsWith('http') ? detail.attachmentUrl : `${API_BASE_URL}${detail.attachmentUrl}`" target="_blank" rel="noopener">
+            查看/下载附件
+          </a>
+        </div>
       </div>
 
       <div class="card">
@@ -109,7 +115,7 @@
 <script setup>
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { fetchTeacherRubric, fetchTeacherSubmissionDetail, saveTeacherGrade } from '../../mock/api'
+import { API_BASE_URL, fetchTeacherRubric, fetchTeacherSubmissionDetail, saveTeacherGrade } from '../../mock/api'
 
 const route = useRoute()
 const router = useRouter()
@@ -202,3 +208,5 @@ watch(
 
 onMounted(load)
 </script>
+
+

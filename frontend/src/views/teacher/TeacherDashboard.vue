@@ -17,9 +17,6 @@
         </div>
         <div class="metric">
           <div class="metric-value">{{ metric.value }}</div>
-          <div class="metric-trend" :class="{ down: metric.trend.includes('-') }">
-            {{ metric.trend }}
-          </div>
         </div>
       </div>
     </div>
@@ -47,11 +44,10 @@
           <div class="card-subtitle">本周重点任务</div>
         </div>
         <div class="pill-list">
-          <span class="tag status-open">批改作业 18 份</span>
-          <span class="tag status-graded">发布新作业 2 门</span>
-          <span class="tag status-late">申诉待处理 3 条</span>
+          <span class="tag status-open">批改作业 {{ dashboard.todo.pendingGrades || 0 }} 份</span>
+          <span class="tag status-graded">进行中作业 {{ dashboard.todo.openAssignments || 0 }} 门</span>
+          <span class="tag status-late">申诉待处理 {{ dashboard.todo.pendingAppeals || 0 }} 条</span>
         </div>
-        <div class="placeholder-chart" style="margin-top: 12px">教学负载趋势图占位</div>
       </div>
     </div>
   </section>
@@ -63,7 +59,8 @@ import { fetchTeacherDashboard } from '../../mock/api'
 
 const dashboard = ref({
   metrics: [],
-  recentSubmissions: []
+  recentSubmissions: [],
+  todo: {}
 })
 
 const load = async () => {

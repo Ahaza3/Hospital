@@ -4,6 +4,7 @@ public class AssignmentCreateRequest {
     private Long courseId;
     private String title;
     private String description;
+    private String templateUrl;
     private String deadline;
 
     public Long getCourseId() {
@@ -28,6 +29,14 @@ public class AssignmentCreateRequest {
 
     public void setDescription(String description) {
         this.description = description;
+    }
+
+    public String getTemplateUrl() {
+        return templateUrl;
+    }
+
+    public void setTemplateUrl(String templateUrl) {
+        this.templateUrl = templateUrl;
     }
 
     public String getDeadline() {

@@ -1,5 +1,6 @@
 package com.hospital.backend.controller;
 
+import com.hospital.backend.dto.AppealCreateRequest;
 import com.hospital.backend.dto.JoinCourseRequest;
 import com.hospital.backend.dto.SubmissionCreateRequest;
 import java.sql.Timestamp;
@@ -106,21 +107,27 @@ public class StudentController {
     ) {
         Long studentId = resolveUserId(userId, username, "20250001");
         return jdbcTemplate.query(
-                "SELECT a.id, a.title, a.course_id, a.description, c.name AS course_name, a.deadline, a.status, "
+                "SELECT DISTINCT a.id, a.title, a.course_id, a.description, a.template_url, c.name AS course_name, a.deadline, a.status, "
                         + "s.id AS submission_id, s.submitted_at, g.id AS grade_id "
                         + "FROM assignments a "
                         + "JOIN courses c ON a.course_id = c.id "
-                        + "JOIN course_classes cc ON c.id = cc.course_id "
-                        + "JOIN student_classes sc ON sc.class_id = cc.class_id "
-                        + "LEFT JOIN submissions s ON s.assignment_id = a.id AND s.student_id = sc.student_id "
+                        + "LEFT JOIN submissions s ON s.id = ("
+                        + "SELECT MAX(s2.id) FROM submissions s2 "
+                        + "WHERE s2.assignment_id = a.id AND s2.student_id = ?"
+                        + ") "
                         + "LEFT JOIN grades g ON g.submission_id = s.id "
-                        + "WHERE sc.student_id = ?",
+                        + "WHERE EXISTS ("
+                        + "SELECT 1 FROM course_classes cc "
+                        + "JOIN student_classes sc ON sc.class_id = cc.class_id "
+                        + "WHERE cc.course_id = c.id AND sc.student_id = ?"
+                        + ")",
                 (rs, rowNum) -> {
                     Map<String, Object> item = new LinkedHashMap<>();
                     item.put("id", rs.getLong("id"));
                     item.put("title", rs.getString("title"));
                     item.put("courseId", rs.getLong("course_id"));
                     item.put("description", rs.getString("description"));
+                    item.put("templateUrl", rs.getString("template_url"));
                     item.put("course", rs.getString("course_name"));
                     Timestamp deadline = rs.getTimestamp("deadline");
                     item.put("deadline", deadline == null ? "" : deadline.toString());
@@ -131,6 +138,7 @@ public class StudentController {
                                         item.put("tag", "OPEN".equalsIgnoreCase(status) ? "status-open" : "status-late");
                     return item;
                 },
+                studentId,
                 studentId
         );
     }
@@ -163,7 +171,7 @@ public class StudentController {
     @GetMapping("/assignments/{id}")
     public Map<String, Object> assignmentDetail(@PathVariable("id") Long id) {
         return jdbcTemplate.query(
-                "SELECT a.id, a.title, c.name AS course_name, a.deadline, a.status, a.description "
+                "SELECT a.id, a.title, c.name AS course_name, a.deadline, a.status, a.description, a.template_url "
                         + "FROM assignments a JOIN courses c ON a.course_id = c.id WHERE a.id = ?",
                 rs -> {
                     if (!rs.next()) {
@@ -180,6 +188,7 @@ public class StudentController {
                     item.put("status", label);
                     item.put("tag", "OPEN".equalsIgnoreCase(status) ? "status-open" : "status-late");
                     item.put("description", rs.getString("description"));
+                    item.put("templateUrl", rs.getString("template_url"));
                     return item;
                 },
                 id
@@ -209,6 +218,82 @@ public class StudentController {
                 },
                 studentId
         );
+    }
+
+    @GetMapping("/appeal-options")
+    public List<Map<String, Object>> appealOptions(
+            @RequestHeader(value = "X-User-Id", required = false) Long userId,
+            @RequestHeader(value = "X-Username", required = false) String username
+    ) {
+        Long studentId = resolveUserId(userId, username, "20250001");
+        return jdbcTemplate.query(
+                "SELECT s.id AS submission_id, a.id AS assignment_id, a.title, "
+                        + "c.id AS course_id, c.name AS course_name, "
+                        + "g.score, g.comment, ap.id AS appeal_id, ap.status AS appeal_status "
+                        + "FROM submissions s "
+                        + "JOIN grades g ON g.submission_id = s.id "
+                        + "JOIN assignments a ON s.assignment_id = a.id "
+                        + "JOIN courses c ON a.course_id = c.id "
+                        + "LEFT JOIN appeals ap ON ap.submission_id = s.id "
+                        + "WHERE s.student_id = ? "
+                        + "ORDER BY s.submitted_at DESC",
+                (rs, rowNum) -> {
+                    Map<String, Object> item = new LinkedHashMap<>();
+                    item.put("submissionId", rs.getLong("submission_id"));
+                    item.put("assignmentId", rs.getLong("assignment_id"));
+                    item.put("assignmentTitle", rs.getString("title"));
+                    item.put("courseId", rs.getLong("course_id"));
+                    item.put("courseName", rs.getString("course_name"));
+                    item.put("score", rs.getObject("score") == null ? null : rs.getInt("score"));
+                    item.put("comment", rs.getString("comment"));
+                    item.put("appealId", rs.getObject("appeal_id") == null ? null : rs.getLong("appeal_id"));
+                    item.put("appealStatus", rs.getString("appeal_status"));
+                    return item;
+                },
+                studentId
+        );
+    }
+
+    @PostMapping("/appeals")
+    public Map<String, Object> createAppeal(
+            @RequestBody AppealCreateRequest request,
+            @RequestHeader(value = "X-User-Id", required = false) Long userId,
+            @RequestHeader(value = "X-Username", required = false) String username
+    ) {
+        Long studentId = resolveUserId(userId, username, "20250001");
+        if (request == null || request.getSubmissionId() == null || isBlank(request.getReason())) {
+            return Map.of("success", false, "message", "请填写申诉原因");
+        }
+        Integer allowed = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM submissions s JOIN grades g ON g.submission_id = s.id "
+                        + "WHERE s.id = ? AND s.student_id = ?",
+                Integer.class,
+                request.getSubmissionId(),
+                studentId
+        );
+        if (allowed == null || allowed == 0) {
+            return Map.of("success", false, "message", "无权申诉该作业");
+        }
+        Integer exists = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM appeals WHERE submission_id = ?",
+                Integer.class,
+                request.getSubmissionId()
+        );
+        if (exists != null && exists > 0) {
+            return Map.of("success", false, "message", "该作业已提交过申诉");
+        }
+        int updated = jdbcTemplate.update(
+                "INSERT INTO appeals (submission_id, student_id, reason, attachment_url, status, created_at) "
+                        + "VALUES (?, ?, ?, ?, 'PENDING', NOW())",
+                request.getSubmissionId(),
+                studentId,
+                request.getReason(),
+                request.getAttachmentUrl()
+        );
+        if (updated == 1) {
+            return Map.of("success", true, "message", "申诉已提交");
+        }
+        return Map.of("success", false, "message", "申诉提交失败");
     }
 
     @GetMapping("/notifications")

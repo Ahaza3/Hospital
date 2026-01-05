@@ -1,5 +1,3 @@
-SET NAMES utf8mb4;
-USE homework;
 
 INSERT INTO roles (code, name) VALUES
   ('student', '学生'),
@@ -47,47 +45,59 @@ FROM courses c
 JOIN classes cl ON c.code = 'CS3001' AND cl.name = '软件工程 01 班'
 ON DUPLICATE KEY UPDATE class_id = VALUES(class_id);
 
-INSERT INTO assignments (course_id, title, description, deadline, status)
-SELECT c.id, '需求分析文档 V1.0', '完成需求分析文档，包含范围、用户需求、功能清单。', '2025-10-12 23:59:00', 'OPEN'
+INSERT INTO assignments (course_id, title, description, template_url, deadline, status)
+SELECT c.id, '需求分析文档 V1.0', '完成需求分析文档，包含范围、用户需求、功能清单等内容。', NULL, '2025-10-12 23:59:00', 'OPEN'
 FROM courses c
 WHERE c.code = 'CS3001'
+  AND NOT EXISTS (
+    SELECT 1 FROM assignments a2
+    WHERE a2.course_id = c.id AND a2.title = '需求分析文档 V1.0'
+  )
 ON DUPLICATE KEY UPDATE description = VALUES(description), deadline = VALUES(deadline), status = VALUES(status);
 
-INSERT INTO assignments (course_id, title, description, deadline, status)
-SELECT c.id, '数据库索引实验', '完成索引实验并提交性能对比报告。', '2025-10-08 20:00:00', 'CLOSED'
+INSERT INTO assignments (course_id, title, description, template_url, deadline, status)
+SELECT c.id, '数据库索引实验', '完成索引实验并提交性能对比报告。', NULL, '2025-10-08 20:00:00', 'CLOSED'
 FROM courses c
 WHERE c.code = 'CS3001'
+  AND NOT EXISTS (
+    SELECT 1 FROM assignments a2
+    WHERE a2.course_id = c.id AND a2.title = '数据库索引实验'
+  )
 ON DUPLICATE KEY UPDATE description = VALUES(description), deadline = VALUES(deadline), status = VALUES(status);
 
 INSERT INTO rubrics (assignment_id, title, description)
-SELECT a.id, '默认评分标准', '按维度评估作业质量。'
+SELECT a.id, '默认评分标准', '按维度评价作业质量。'
 FROM assignments a
 WHERE a.title = '需求分析文档 V1.0'
 ON DUPLICATE KEY UPDATE title = VALUES(title), description = VALUES(description);
 
 INSERT INTO rubric_items (rubric_id, title, description, max_score, sort_order)
-SELECT r.id, '需求完整性', '需求覆盖范围、用户角色、功能清单完整性', 40, 1
+SELECT r.id, '需求完整性', '需求覆盖范围、用户角色、功能清单完整性。', 40, 1
 FROM rubrics r
 WHERE r.title = '默认评分标准'
 ON DUPLICATE KEY UPDATE description = VALUES(description), max_score = VALUES(max_score), sort_order = VALUES(sort_order);
 
 INSERT INTO rubric_items (rubric_id, title, description, max_score, sort_order)
-SELECT r.id, '文档结构', '逻辑结构清晰，章节组织合理', 30, 2
+SELECT r.id, '文档结构', '逻辑结构清晰，章节组织合理。', 30, 2
 FROM rubrics r
 WHERE r.title = '默认评分标准'
 ON DUPLICATE KEY UPDATE description = VALUES(description), max_score = VALUES(max_score), sort_order = VALUES(sort_order);
 
 INSERT INTO rubric_items (rubric_id, title, description, max_score, sort_order)
-SELECT r.id, '表达与规范', '语言准确，格式规范，图表完整', 30, 3
+SELECT r.id, '表达与规范', '语言准确，格式规范，图表完整。', 30, 3
 FROM rubrics r
 WHERE r.title = '默认评分标准'
 ON DUPLICATE KEY UPDATE description = VALUES(description), max_score = VALUES(max_score), sort_order = VALUES(sort_order);
 
-INSERT INTO submissions (assignment_id, student_id, content, submitted_at, status)
-SELECT a.id, u.id, '提交了需求分析文档 V1.0', '2025-10-10 10:00:00', 'SUBMITTED'
+INSERT INTO submissions (assignment_id, student_id, content, attachment_url, submitted_at, status)
+SELECT a.id, u.id, '提交了需求分析文档 V1.0', NULL, '2025-10-10 10:00:00', 'SUBMITTED'
 FROM assignments a
 JOIN users u ON u.username = '20250001'
 WHERE a.title = '需求分析文档 V1.0'
+  AND NOT EXISTS (
+    SELECT 1 FROM submissions s
+    WHERE s.assignment_id = a.id AND s.student_id = u.id
+  )
 ON DUPLICATE KEY UPDATE content = VALUES(content), submitted_at = VALUES(submitted_at), status = VALUES(status);
 
 INSERT INTO grades (submission_id, score, comment, graded_at, grader_id)
@@ -109,3 +119,5 @@ FROM submissions s
 JOIN users u ON u.username = '20250001'
 WHERE s.content LIKE '%需求分析文档%'
 ON DUPLICATE KEY UPDATE reason = VALUES(reason), status = VALUES(status), created_at = VALUES(created_at);
+
+

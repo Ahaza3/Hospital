@@ -1,6 +1,7 @@
 ﻿import { getAuth } from './auth'
 
 const BASE_URL = 'http://localhost:8080'
+export const API_BASE_URL = BASE_URL
 
 const buildHeaders = () => {
   const auth = getAuth()
@@ -76,6 +77,20 @@ export async function uploadStudentAttachment(file) {
   )
 }
 
+export async function uploadTeacherAttachment(file) {
+  const form = new FormData()
+  form.append('file', file)
+  return ensureOk(
+    await fetch(`${BASE_URL}/api/teacher/upload`, {
+      method: 'POST',
+      headers: {
+        ...buildHeaders()
+      },
+      body: form
+    })
+  )
+}
+
 export async function joinStudentCourse(courseCode) {
   return ensureOk(
     await fetch(`${BASE_URL}/api/student/join`, {
@@ -92,6 +107,39 @@ export async function joinStudentCourse(courseCode) {
 export async function fetchStudentGrades() {
   return ensureOk(
     await fetch(`${BASE_URL}/api/student/grades`, { headers: buildHeaders() })
+  )
+}
+
+export async function fetchStudentAppealOptions() {
+  return ensureOk(
+    await fetch(`${BASE_URL}/api/student/appeal-options`, { headers: buildHeaders() })
+  )
+}
+
+export async function createStudentAppeal(payload) {
+  return ensureOk(
+    await fetch(`${BASE_URL}/api/student/appeals`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...buildHeaders()
+      },
+      body: JSON.stringify(payload)
+    })
+  )
+}
+
+export async function uploadStudentAppealAttachment(file) {
+  const form = new FormData()
+  form.append('file', file)
+  return ensureOk(
+    await fetch(`${BASE_URL}/api/student/upload`, {
+      method: 'POST',
+      headers: {
+        ...buildHeaders()
+      },
+      body: form
+    })
   )
 }
 
@@ -177,6 +225,25 @@ export async function saveTeacherRubric(payload) {
 export async function fetchTeacherCourses() {
   return ensureOk(
     await fetch(`${BASE_URL}/api/teacher/courses`, { headers: buildHeaders() })
+  )
+}
+
+export async function fetchTeacherAppeals() {
+  return ensureOk(
+    await fetch(`${BASE_URL}/api/teacher/appeals`, { headers: buildHeaders() })
+  )
+}
+
+export async function resolveTeacherAppeal(payload) {
+  return ensureOk(
+    await fetch(`${BASE_URL}/api/teacher/appeals/resolve`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...buildHeaders()
+      },
+      body: JSON.stringify(payload)
+    })
   )
 }
 
