@@ -19,8 +19,6 @@ import TeacherAppeal from '../views/teacher/TeacherAppeal.vue'
 import AdminDashboard from '../views/admin/AdminDashboard.vue'
 import AdminUserRole from '../views/admin/AdminUserRole.vue'
 import AdminCourseClass from '../views/admin/AdminCourseClass.vue'
-import AdminTermInit from '../views/admin/AdminTermInit.vue'
-import AdminConfig from '../views/admin/AdminConfig.vue'
 import AdminBackup from '../views/admin/AdminBackup.vue'
 import AdminLog from '../views/admin/AdminLog.vue'
 
@@ -48,8 +46,6 @@ const routes = [
       { path: 'admin/dashboard', component: AdminDashboard, meta: { role: 'admin' } },
       { path: 'admin/users', component: AdminUserRole, meta: { role: 'admin' } },
       { path: 'admin/courses', component: AdminCourseClass, meta: { role: 'admin' } },
-      { path: 'admin/term', component: AdminTermInit, meta: { role: 'admin' } },
-      { path: 'admin/config', component: AdminConfig, meta: { role: 'admin' } },
       { path: 'admin/backup', component: AdminBackup, meta: { role: 'admin' } },
       { path: 'admin/logs', component: AdminLog, meta: { role: 'admin' } }
     ]

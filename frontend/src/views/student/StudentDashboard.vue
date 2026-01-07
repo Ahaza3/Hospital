@@ -27,7 +27,6 @@
         </div>
         <div class="metric">
           <div class="metric-value">{{ metric.value }}</div>
-          <div class="metric-trend">{{ metric.trend }}</div>
         </div>
       </div>
     </div>

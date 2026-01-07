@@ -56,22 +56,24 @@ public class TeacherController {
         );
         int openAssignments = jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM assignments a JOIN courses c ON a.course_id = c.id "
-                        + "WHERE a.status = 'OPEN' AND c.teacher_id = ?",
+                        + "WHERE c.teacher_id = ? AND a.status <> 'CLOSED' "
+                        + "AND (a.deadline IS NULL OR a.deadline > NOW())",
                 Integer.class,
                 teacherId
         );
-        Double avgScore = jdbcTemplate.queryForObject(
-                "SELECT AVG(g.score) FROM grades g "
-                        + "JOIN submissions s ON g.submission_id = s.id "
-                        + "JOIN assignments a ON s.assignment_id = a.id "
-                        + "JOIN courses c ON a.course_id = c.id "
+        int totalStudents = jdbcTemplate.queryForObject(
+                "SELECT COUNT(DISTINCT sc.student_id) FROM course_classes cc "
+                        + "JOIN student_classes sc ON sc.class_id = cc.class_id "
+                        + "JOIN courses c ON c.id = cc.course_id "
                         + "WHERE c.teacher_id = ?",
-                Double.class,
+                Integer.class,
                 teacherId
         );
 
         int pendingAppeals = jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM appeals ap "
+                        + "JOIN (SELECT MAX(id) AS id FROM appeals GROUP BY submission_id) latest "
+                        + "ON latest.id = ap.id "
                         + "JOIN submissions s ON ap.submission_id = s.id "
                         + "JOIN assignments a ON s.assignment_id = a.id "
                         + "JOIN courses c ON a.course_id = c.id "
@@ -83,7 +85,7 @@ public class TeacherController {
         List<Map<String, Object>> metrics = new ArrayList<>();
         metrics.add(metric("待批改作业", String.valueOf(pending)));
         metrics.add(metric("进行中作业", String.valueOf(openAssignments)));
-        metrics.add(metric("平均得分", avgScore == null ? "-" : String.valueOf(Math.round(avgScore))));
+        metrics.add(metric("本班总人数", String.valueOf(totalStudents)));
 
         List<Map<String, Object>> recent = jdbcTemplate.query(
                 "SELECT u.display_name, a.title, s.submitted_at "
@@ -121,16 +123,30 @@ public class TeacherController {
     ) {
         Long teacherId = resolveUserId(userId, username, "t_jiaoshi01");
         return jdbcTemplate.query(
-                "SELECT a.title, c.name AS course_name, a.status, "
-                        + "(SELECT COUNT(*) FROM submissions s WHERE s.assignment_id = a.id) AS submissions "
+                "SELECT a.id, a.title, c.name AS course_name, a.status, a.deadline, "
+                        + "(SELECT COUNT(DISTINCT s.student_id) FROM submissions s WHERE s.assignment_id = a.id) "
+                        + "AS submitted_count, "
+                        + "(SELECT COUNT(DISTINCT sc.student_id) FROM course_classes cc "
+                        + "JOIN student_classes sc ON sc.class_id = cc.class_id "
+                        + "WHERE cc.course_id = a.course_id) AS total_count "
                         + "FROM assignments a JOIN courses c ON a.course_id = c.id "
                         + "WHERE c.teacher_id = ?",
                 (rs, rowNum) -> {
                     Map<String, Object> item = new LinkedHashMap<>();
+                    item.put("assignmentId", rs.getLong("id"));
                     item.put("title", rs.getString("title"));
                     item.put("course", rs.getString("course_name"));
-                    item.put("submissions", rs.getInt("submissions") + "/" + rs.getInt("submissions"));
-                    item.put("status", "OPEN".equalsIgnoreCase(rs.getString("status")) ? "进行中" : "已截止");
+                    item.put("submissions", rs.getInt("submitted_count") + "/" + rs.getInt("total_count"));
+                    String rawStatus = rs.getString("status");
+                    Timestamp deadline = rs.getTimestamp("deadline");
+                    boolean closedByTime = deadline != null && deadline.before(new Timestamp(System.currentTimeMillis()));
+                    String label;
+                    if ("CLOSED".equalsIgnoreCase(rawStatus) || closedByTime) {
+                        label = "已截止";
+                    } else {
+                        label = "进行中";
+                    }
+                    item.put("status", label);
                     return item;
                 },
                 teacherId
@@ -281,7 +297,9 @@ public class TeacherController {
                         + "WHERE s2.assignment_id = a.id AND s2.student_id = u.id"
                         + ") "
                         + "LEFT JOIN grades g ON g.submission_id = s.id "
-                        + "LEFT JOIN appeals ap ON ap.submission_id = s.id "
+                        + "LEFT JOIN (SELECT MAX(id) AS id, submission_id FROM appeals GROUP BY submission_id) ap_latest "
+                        + "ON ap_latest.submission_id = s.id "
+                        + "LEFT JOIN appeals ap ON ap.id = ap_latest.id "
                         + "WHERE a.id = ? AND c.teacher_id = ?",
                 (rs, rowNum) -> {
                     Map<String, Object> item = new LinkedHashMap<>();
@@ -542,6 +560,98 @@ public class TeacherController {
         );
     }
 
+    @GetMapping("/assignment-stats")
+    public Map<String, Object> assignmentStats(
+            @RequestParam("assignmentId") Long assignmentId,
+            @RequestHeader(value = "X-User-Id", required = false) Long userId,
+            @RequestHeader(value = "X-Username", required = false) String username
+    ) {
+        Long teacherId = resolveUserId(userId, username, "t_jiaoshi01");
+        Integer allowed = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM assignments a JOIN courses c ON a.course_id = c.id "
+                        + "WHERE a.id = ? AND c.teacher_id = ?",
+                Integer.class,
+                assignmentId,
+                teacherId
+        );
+        if (allowed == null || allowed == 0) {
+            return Map.of("success", false, "message", "无权限查看统计");
+        }
+
+        Map<String, Object> summary = jdbcTemplate.query(
+                "SELECT AVG(g.score) AS avg_score, MIN(g.score) AS min_score, MAX(g.score) AS max_score, "
+                        + "COUNT(g.score) AS score_count "
+                        + "FROM grades g JOIN submissions s ON g.submission_id = s.id "
+                        + "WHERE s.assignment_id = ? AND g.score IS NOT NULL",
+                rs -> {
+                    if (!rs.next()) {
+                        return Map.of(
+                                "avg", 0,
+                                "min", 0,
+                                "max", 0,
+                                "count", 0
+                        );
+                    }
+                    double avg = rs.getDouble("avg_score");
+                    double min = rs.getDouble("min_score");
+                    double max = rs.getDouble("max_score");
+                    int count = rs.getInt("score_count");
+                    return Map.of(
+                            "avg", count == 0 ? 0 : Math.round(avg * 10.0) / 10.0,
+                            "min", count == 0 ? 0 : Math.round(min * 10.0) / 10.0,
+                            "max", count == 0 ? 0 : Math.round(max * 10.0) / 10.0,
+                            "count", count
+                    );
+                },
+                assignmentId
+        );
+
+        Map<String, Object> buckets = jdbcTemplate.query(
+                "SELECT "
+                        + "SUM(CASE WHEN g.score < 60 THEN 1 ELSE 0 END) AS r0_59, "
+                        + "SUM(CASE WHEN g.score >= 60 AND g.score < 70 THEN 1 ELSE 0 END) AS r60_69, "
+                        + "SUM(CASE WHEN g.score >= 70 AND g.score < 80 THEN 1 ELSE 0 END) AS r70_79, "
+                        + "SUM(CASE WHEN g.score >= 80 AND g.score < 90 THEN 1 ELSE 0 END) AS r80_89, "
+                        + "SUM(CASE WHEN g.score >= 90 THEN 1 ELSE 0 END) AS r90_100 "
+                        + "FROM grades g JOIN submissions s ON g.submission_id = s.id "
+                        + "WHERE s.assignment_id = ? AND g.score IS NOT NULL",
+                rs -> {
+                    if (!rs.next()) {
+                        return Map.of();
+                    }
+                    Map<String, Object> data = new LinkedHashMap<>();
+                    data.put("0-59", rs.getInt("r0_59"));
+                    data.put("60-69", rs.getInt("r60_69"));
+                    data.put("70-79", rs.getInt("r70_79"));
+                    data.put("80-89", rs.getInt("r80_89"));
+                    data.put("90-100", rs.getInt("r90_100"));
+                    return data;
+                },
+                assignmentId
+        );
+
+        int total = (int) summary.get("count");
+        List<Map<String, Object>> distribution = new ArrayList<>();
+        for (var entry : buckets.entrySet()) {
+            int count = (int) entry.getValue();
+            double percent = total == 0 ? 0 : Math.round((count * 1000.0) / total) / 10.0;
+            Map<String, Object> item = new LinkedHashMap<>();
+            item.put("label", entry.getKey());
+            item.put("count", count);
+            item.put("percent", percent);
+            distribution.add(item);
+        }
+
+        Map<String, Object> response = new HashMap<>();
+        response.put("success", true);
+        response.put("avg", summary.get("avg"));
+        response.put("min", summary.get("min"));
+        response.put("max", summary.get("max"));
+        response.put("count", summary.get("count"));
+        response.put("distribution", distribution);
+        return response;
+    }
+
     @PostMapping("/appeals/resolve")
     public Map<String, Object> resolveAppeal(
             @RequestBody AppealResolveRequest request,
@@ -564,6 +674,35 @@ public class TeacherController {
         );
         if (allowed == null || allowed == 0) {
             return Map.of("success", false, "message", "无权处理该申诉");
+        }
+        Map<String, Object> submission = jdbcTemplate.query(
+                "SELECT ap.submission_id FROM appeals ap WHERE ap.id = ?",
+                rs -> rs.next() ? Map.of("submissionId", rs.getLong("submission_id")) : null,
+                request.getAppealId()
+        );
+        if (submission == null) {
+            return Map.of("success", false, "message", "申诉记录不存在");
+        }
+        if ("APPROVED".equalsIgnoreCase(request.getStatus())) {
+            if (request.getScore() == null) {
+                return Map.of("success", false, "message", "通过申诉需要填写新分数");
+            }
+            int gradeUpdated = jdbcTemplate.update(
+                    "UPDATE grades SET score = ?, comment = ?, graded_at = NOW(), grader_id = ? WHERE submission_id = ?",
+                    request.getScore(),
+                    request.getResponse(),
+                    teacherId,
+                    submission.get("submissionId")
+            );
+            if (gradeUpdated == 0) {
+                jdbcTemplate.update(
+                        "INSERT INTO grades (submission_id, score, comment, graded_at, grader_id) VALUES (?, ?, ?, NOW(), ?)",
+                        submission.get("submissionId"),
+                        request.getScore(),
+                        request.getResponse(),
+                        teacherId
+                );
+            }
         }
         int updated = jdbcTemplate.update(
                 "UPDATE appeals SET status = ?, response = ?, resolved_at = NOW(), resolver_id = ? WHERE id = ?",

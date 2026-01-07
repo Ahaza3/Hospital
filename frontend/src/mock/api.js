@@ -161,6 +161,14 @@ export async function fetchTeacherAssignments() {
   )
 }
 
+export async function fetchTeacherAssignmentStats(assignmentId) {
+  return ensureOk(
+    await fetch(`${BASE_URL}/api/teacher/assignment-stats?assignmentId=${assignmentId}`, {
+      headers: buildHeaders()
+    })
+  )
+}
+
 export async function fetchTeacherAssignmentOptions() {
   return ensureOk(
     await fetch(`${BASE_URL}/api/teacher/assignment-options`, { headers: buildHeaders() })
@@ -272,8 +280,55 @@ export async function fetchAdminUsers() {
   )
 }
 
+export async function createAdminUser(payload) {
+  return ensureOk(
+    await fetch(`${BASE_URL}/api/admin/users`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...buildHeaders()
+      },
+      body: JSON.stringify(payload)
+    })
+  )
+}
+
+export async function deleteAdminUser(username) {
+  return ensureOk(
+    await fetch(`${BASE_URL}/api/admin/users/${encodeURIComponent(username)}`, {
+      method: 'DELETE',
+      headers: buildHeaders()
+    })
+  )
+}
+
 export async function fetchAdminCourses() {
   return ensureOk(
     await fetch(`${BASE_URL}/api/admin/courses`, { headers: buildHeaders() })
+  )
+}
+
+export async function fetchAdminTeachers() {
+  return ensureOk(
+    await fetch(`${BASE_URL}/api/admin/teachers`, { headers: buildHeaders() })
+  )
+}
+
+export async function createAdminCourse(payload) {
+  return ensureOk(
+    await fetch(`${BASE_URL}/api/admin/courses`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...buildHeaders()
+      },
+      body: JSON.stringify(payload)
+    })
+  )
+}
+
+export async function fetchAdminLogs() {
+  return ensureOk(
+    await fetch(`${BASE_URL}/api/admin/logs`, { headers: buildHeaders() })
   )
 }

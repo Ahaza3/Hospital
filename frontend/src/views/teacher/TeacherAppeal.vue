@@ -82,6 +82,10 @@
                         <option value="REJECTED">驳回</option>
                       </select>
                     </div>
+                    <div class="field" v-if="form.status === 'APPROVED'">
+                      <label class="field-label">新评分</label>
+                      <input class="field-input" type="number" min="0" v-model.number="form.score" />
+                    </div>
                     <div class="field">
                       <label class="field-label">处理说明（可选）</label>
                       <input class="field-input" v-model="form.response" placeholder="补充说明处理结果" />
@@ -120,7 +124,7 @@ import { API_BASE_URL, fetchTeacherAppeals, resolveTeacherAppeal } from '../../m
 const appeals = ref([])
 const statusFilter = ref('')
 const activeId = ref(null)
-const form = ref({ status: 'APPROVED', response: '' })
+const form = ref({ status: 'APPROVED', response: '', score: null })
 const message = ref('')
 
 const filteredAppeals = computed(() => {
@@ -153,7 +157,8 @@ const openHandle = (item) => {
   activeId.value = item.appealId
   form.value = {
     status: item.status === 'REJECTED' ? 'REJECTED' : 'APPROVED',
-    response: item.response || ''
+    response: item.response || '',
+    score: item.score || null
   }
   message.value = ''
 }
@@ -165,10 +170,15 @@ const closeHandle = () => {
 
 const submitHandle = async () => {
   if (!activeId.value) return
+  if (form.value.status === 'APPROVED' && !form.value.score) {
+    message.value = '通过申诉需要填写新分数'
+    return
+  }
   const result = await resolveTeacherAppeal({
     appealId: Number(activeId.value),
     status: form.value.status,
-    response: form.value.response
+    response: form.value.response,
+    score: form.value.status === 'APPROVED' ? Number(form.value.score) : null
   })
   message.value = result.message || '处理完成'
   await load()

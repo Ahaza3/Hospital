@@ -1,4 +1,4 @@
-package com.hospital.backend.controller;
+﻿package com.hospital.backend.controller;
 
 import com.hospital.backend.dto.AppealCreateRequest;
 import com.hospital.backend.dto.JoinCourseRequest;
@@ -40,8 +40,15 @@ public class StudentController {
         Long studentId = resolveUserId(userId, username, "20250001");
 
         int openAssignments = jdbcTemplate.queryForObject(
-                "SELECT COUNT(*) FROM assignments WHERE status = 'OPEN'",
-                Integer.class
+                "SELECT COUNT(*) FROM assignments a "
+                        + "JOIN courses c ON a.course_id = c.id "
+                        + "JOIN course_classes cc ON c.id = cc.course_id "
+                        + "JOIN student_classes sc ON sc.class_id = cc.class_id "
+                        + "WHERE sc.student_id = ? "
+                        + "AND a.status = 'OPEN' "
+                        + "AND (a.deadline IS NULL OR a.deadline >= NOW())",
+                Integer.class,
+                studentId
         );
         int pendingGrades = jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM submissions s LEFT JOIN grades g ON s.id = g.submission_id "
@@ -49,17 +56,9 @@ public class StudentController {
                 Integer.class,
                 studentId
         );
-        Double avgScore = jdbcTemplate.queryForObject(
-                "SELECT AVG(g.score) FROM grades g JOIN submissions s ON g.submission_id = s.id "
-                        + "WHERE s.student_id = ?",
-                Double.class,
-                studentId
-        );
-
         List<Map<String, Object>> metrics = new ArrayList<>();
-        metrics.add(metric("进行中的作业", String.valueOf(openAssignments), "+1 本周新增"));
-        metrics.add(metric("待评分作业", String.valueOf(pendingGrades), "最近 7 天"));
-        metrics.add(metric("平均分", avgScore == null ? "-" : String.valueOf(Math.round(avgScore)), "+3 分较上周"));
+        metrics.add(metric("进行中的作业", String.valueOf(openAssignments)));
+        metrics.add(metric("待评分作业", String.valueOf(pendingGrades)));
 
         List<Map<String, Object>> timeline = jdbcTemplate.query(
                 "SELECT a.title, a.deadline, c.name AS course_name "
@@ -203,7 +202,8 @@ public class StudentController {
         Long studentId = resolveUserId(userId, username, "20250001");
         return jdbcTemplate.query(
                 "SELECT a.title, c.name AS course_name, g.score, g.comment "
-                        + "FROM grades g "
+                        + "FROM (SELECT MAX(id) AS id, submission_id FROM grades GROUP BY submission_id) g_latest "
+                        + "JOIN grades g ON g.id = g_latest.id "
                         + "JOIN submissions s ON g.submission_id = s.id "
                         + "JOIN assignments a ON s.assignment_id = a.id "
                         + "JOIN courses c ON a.course_id = c.id "
@@ -230,12 +230,16 @@ public class StudentController {
                 "SELECT s.id AS submission_id, a.id AS assignment_id, a.title, "
                         + "c.id AS course_id, c.name AS course_name, "
                         + "g.score, g.comment, ap.id AS appeal_id, ap.status AS appeal_status "
-                        + "FROM submissions s "
-                        + "JOIN grades g ON g.submission_id = s.id "
+                        + "FROM (SELECT MAX(id) AS id FROM submissions WHERE student_id = ? GROUP BY assignment_id) s_latest "
+                        + "JOIN submissions s ON s.id = s_latest.id "
+                        + "JOIN (SELECT MAX(id) AS id, submission_id FROM grades GROUP BY submission_id) g_latest "
+                        + "ON g_latest.submission_id = s.id "
+                        + "JOIN grades g ON g.id = g_latest.id "
                         + "JOIN assignments a ON s.assignment_id = a.id "
                         + "JOIN courses c ON a.course_id = c.id "
-                        + "LEFT JOIN appeals ap ON ap.submission_id = s.id "
-                        + "WHERE s.student_id = ? "
+                        + "LEFT JOIN (SELECT MAX(id) AS id, submission_id FROM appeals GROUP BY submission_id) ap_latest "
+                        + "ON ap_latest.submission_id = s.id "
+                        + "LEFT JOIN appeals ap ON ap.id = ap_latest.id "
                         + "ORDER BY s.submitted_at DESC",
                 (rs, rowNum) -> {
                     Map<String, Object> item = new LinkedHashMap<>();
@@ -254,7 +258,7 @@ public class StudentController {
         );
     }
 
-    @PostMapping("/appeals")
+        @PostMapping("/appeals")
     public Map<String, Object> createAppeal(
             @RequestBody AppealCreateRequest request,
             @RequestHeader(value = "X-User-Id", required = false) Long userId,
@@ -303,7 +307,10 @@ public class StudentController {
     ) {
         Long studentId = resolveUserId(userId, username, "20250001");
         return jdbcTemplate.query(
-                "SELECT title, detail, created_at FROM notifications WHERE user_id = ? ORDER BY created_at DESC",
+                "SELECT title, detail, MAX(created_at) AS created_at "
+                        + "FROM notifications WHERE user_id = ? "
+                        + "GROUP BY title, detail "
+                        + "ORDER BY created_at DESC",
                 (rs, rowNum) -> {
                     Map<String, Object> item = new LinkedHashMap<>();
                     item.put("title", rs.getString("title"));
@@ -447,11 +454,10 @@ public class StudentController {
         return value == null || value.trim().isEmpty();
     }
 
-    private Map<String, Object> metric(String label, String value, String trend) {
+        private Map<String, Object> metric(String label, String value) {
         Map<String, Object> item = new LinkedHashMap<>();
         item.put("label", label);
         item.put("value", value);
-        item.put("trend", trend);
         return item;
     }
 
@@ -484,4 +490,13 @@ public class StudentController {
         return "status-open";
     }
 }
+
+
+
+
+
+
+
+
+
 

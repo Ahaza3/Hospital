@@ -3,6 +3,7 @@ package com.hospital.backend.service;
 import com.hospital.backend.dto.AuthUser;
 import com.hospital.backend.dto.LoginRequest;
 import com.hospital.backend.dto.RegisterRequest;
+import com.hospital.backend.util.PasswordUtil;
 import java.sql.PreparedStatement;
 import java.sql.Statement;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -26,16 +27,24 @@ public class AuthService {
         }
 
         AuthUser user = jdbcTemplate.query(
-                "SELECT id, username, password_hash, display_name, email FROM users WHERE username = ?",
+                "SELECT id, username, password_hash, display_name, email FROM users WHERE username = ? AND status <> 'DELETED'",
                 rs -> {
                     if (!rs.next()) {
                         return null;
                     }
                     String stored = rs.getString("password_hash");
-                    if (!password.equals(stored)) {
+                    if (!PasswordUtil.matches(username, password, stored)) {
                         return null;
                     }
                     Long id = rs.getLong("id");
+                    if (!PasswordUtil.isHashed(stored)) {
+                        String hashed = PasswordUtil.hash(username, password);
+                        jdbcTemplate.update(
+                                "UPDATE users SET password_hash = ? WHERE id = ?",
+                                hashed,
+                                id
+                        );
+                    }
                     String role = findRoleCode(id);
                     return new AuthUser(id, rs.getString("username"), rs.getString("display_name"), role, rs.getString("email"));
                 },
@@ -81,7 +90,7 @@ public class AuthService {
                     Statement.RETURN_GENERATED_KEYS
             );
             ps.setString(1, username);
-            ps.setString(2, password);
+            ps.setString(2, PasswordUtil.hash(username, password));
             ps.setString(3, name);
             ps.setString(4, email);
             return ps;

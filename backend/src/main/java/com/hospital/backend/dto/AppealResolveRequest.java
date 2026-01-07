@@ -4,6 +4,7 @@ public class AppealResolveRequest {
     private Long appealId;
     private String status;
     private String response;
+    private Integer score;
 
     public Long getAppealId() {
         return appealId;
@@ -27,5 +28,13 @@ public class AppealResolveRequest {
 
     public void setResponse(String response) {
         this.response = response;
+    }
+
+    public Integer getScore() {
+        return score;
+    }
+
+    public void setScore(Integer score) {
+        this.score = score;
     }
 }

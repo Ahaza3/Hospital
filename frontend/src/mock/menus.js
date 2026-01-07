@@ -20,8 +20,6 @@
     { label: '管理员仪表盘', icon: '', path: '/admin/dashboard' },
     { label: '用户与角色管理', icon: '', path: '/admin/users' },
     { label: '课程与班级管理', icon: '', path: '/admin/courses' },
-    { label: '初始化学期与学年', icon: '', path: '/admin/term' },
-    { label: '系统参数配置', icon: '', path: '/admin/config' },
     { label: '数据备份与恢复', icon: '', path: '/admin/backup' },
     { label: '日志审计与问题追踪', icon: '', path: '/admin/logs' }
   ]
